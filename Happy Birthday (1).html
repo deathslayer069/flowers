@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Happy Birthday</title>
+<meta name="claude:search" content="An animated Happy Birthday greeting where the big letters are built entirely from the words 'happy birthday' repeated in scrolling, color-shifting rows. Tap or click to burst confetti made of words. Similar to typographic word-art or a kinetic text poster.">
+<style>
+:root{--bg:#fff7ee;--fg:#3a2a22;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14101f;--fg:#f3e9ff}}
+:root[data-theme="dark"]{--bg:#14101f;--fg:#f3e9ff}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;opacity:.65;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">🎂 tap anywhere for a burst of birthday words</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const mask=document.createElement('canvas'),mc=mask.getContext('2d');
+const layer=document.createElement('canvas'),lc=layer.getContext('2d');
+let W,H,D,rh,bursts=[],t=0;
+const WORD='happy birthday  ';
+
+function build(){
+  D=Math.min(Math.max(window.devicePixelRatio||1,2),5);
+  W=innerWidth;H=innerHeight;
+  [cv,mask,layer].forEach(c=>{c.width=W*D;c.height=H*D});
+  mc.setTransform(D,0,0,D,0,0);lc.setTransform(D,0,0,D,0,0);ctx.setTransform(D,0,0,D,0,0);
+  const fam='"Arial Black",Impact,system-ui,sans-serif';
+  mc.font='900 100px '+fam;
+  const w=mc.measureText('BIRTHDAY').width;
+  let fs=Math.min(W*0.92/w*100,H*0.3);
+  const lh=fs*1.02, top=H/2-lh-fs*0.05;
+  mc.clearRect(0,0,W,H);
+  mc.font='900 '+fs+'px '+fam;
+  mc.textAlign='center';mc.textBaseline='middle';mc.fillStyle='#000';
+  mc.fillText('HAPPY',W/2,H/2-lh/2);
+  mc.fillText('BIRTHDAY',W/2,H/2+lh/2);
+  rh=Math.max(5,fs/32);
+}
+
+function frame(){
+  t+=1;
+  lc.clearRect(0,0,W,H);
+  lc.globalCompositeOperation='source-over';
+  lc.font='700 '+(rh*0.92)+'px system-ui,sans-serif';
+  lc.textBaseline='middle';
+  const unit=lc.measureText(WORD).width;
+  const hueShift=t*0.6;
+  for(let y=0,i=0;y<H+rh;y+=rh,i++){
+    const dir=i%2?1:-1;
+    const off=((t*0.5*dir)%unit+unit)%unit;
+    for(let x=-unit+off;x<W+unit;x+=unit){
+      const hue=(x/W*260+i*9+hueShift)%360;
+      lc.fillStyle='hsl('+hue+',85%,58%)';
+      lc.fillText(WORD,x,y);
+    }
+  }
+  lc.globalCompositeOperation='destination-in';
+  lc.drawImage(mask,0,0,W,H);
+  ctx.clearRect(0,0,W,H);
+  // gentle bobbing
+  const bob=Math.round(Math.sin(t/30)*4*D)/D;
+  ctx.drawImage(layer,0,bob,W,H);
+  // bursts
+  ctx.font='700 16px system-ui,sans-serif';
+  for(const b of bursts){
+    b.x+=b.vx;b.y+=b.vy;b.vy+=0.12;b.life-=1;
+    ctx.globalAlpha=Math.max(0,b.life/90);
+    ctx.fillStyle='hsl('+b.h+',90%,60%)';
+    ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.r+=b.vr);
+    ctx.fillText(b.w,0,0);ctx.restore();
+  }
+  ctx.globalAlpha=1;
+  bursts=bursts.filter(b=>b.life>0);
+  requestAnimationFrame(frame);
+}
+
+function burst(x,y){
+  for(let i=0;i<28;i++){
+    const a=Math.random()*Math.PI*2,s=2+Math.random()*6;
+    bursts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,life:90,h:Math.random()*360,
+      w:Math.random()<.5?'happy':'birthday',r:0,vr:(Math.random()-.5)*.2});
+  }
+}
+addEventListener('pointerdown',e=>burst(e.clientX,e.clientY));
+addEventListener('resize',build);
+build();frame();
+</script>
+</body>
+</html>
