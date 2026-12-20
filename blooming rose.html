@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Blooming Rose</title>
+  <meta name="claude:search" content="An animated red rose that grows from a green stem with leaves, forms a closed bud and then slowly blooms open, petal by petal, against a dark night background. A Replay button plays the growth again. Drawn as scalable vector art.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <style>
+    /* ==========================================================
+       1. THEME TOKENS
+       Colors used by the page itself (the rose has its own
+       colors, defined in the script at the bottom).
+       ========================================================== */
+    :root {
+      color-scheme: dark;
+
+      --bg-in: #2c1028;     /* centre of the night background  */
+      --bg-out: #0b060f;    /* edges of the night background   */
+      --ink: #f6dfe6;       /* button text                     */
+      --line: #ffffff40;    /* button outline                  */
+
+      /* keep content clear of phone notches and home bars */
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    /* ==========================================================
+       2. PAGE LAYOUT
+       The rose is centred on the screen, nothing scrolls.
+       ========================================================== */
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+
+      background: radial-gradient(ellipse at 50% 45%, var(--bg-in), var(--bg-out) 80%);
+      background-color: var(--bg-out);
+
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--ink);
+    }
+
+    /* The drawing keeps a fixed shape (400 x 660) and scales to fit. */
+    svg {
+      display: block;
+      width: auto;
+      height: min(76vh, calc(100vw * 1.4));
+      aspect-ratio: 20 / 33;
+      overflow: visible;
+    }
+
+    /* ==========================================================
+       3. REPLAY BUTTON
+       ========================================================== */
+    button {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+
+      padding: 8px 22px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+
+      background: #ffffff10;
+      color: var(--ink);
+
+      font: inherit;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #ffffff22;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #ff8fa8;
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================
+       4. ANIMATION TIMELINE  (about 8 seconds in total)
+
+         0.0s - 3.4s   stem grows upward
+         0.7s - 3.6s   leaves pop out one by one
+         3.2s - 4.0s   closed bud appears at the top
+         4.0s - 4.8s   bud rests
+         4.8s - 8.4s   petals unfurl and the flower grows
+
+       Every animation lives under ".go", so removing and
+       re-adding that class replays everything (see Replay).
+       ========================================================== */
+
+    /* ---- 4a. Stem: drawn along its length ---- */
+    .go .stem {
+      stroke-dasharray: 1;      /* path length is normalised to 1 */
+      animation: grow 3.4s cubic-bezier(.3, .6, .3, 1) both;
+    }
+
+    @keyframes grow {
+      from { stroke-dashoffset: 1.05; }   /* fully hidden  */
+      to   { stroke-dashoffset: 0; }      /* fully drawn   */
+    }
+
+    /* ---- 4b. Leaves: pop out with a little overshoot ---- */
+    .go .leaf {
+      animation: leaf 1.6s cubic-bezier(.3, 1.4, .5, 1) both;
+      animation-delay: var(--d);          /* set per leaf in the script */
+    }
+
+    @keyframes leaf {
+      from { transform: scale(0) rotate(-35deg); }
+      to   { transform: scale(1) rotate(0); }
+    }
+
+    /* ---- 4c. Flower head: bud first, then full size ---- */
+    .go .head {
+      animation: head 5.2s 3.2s both;
+    }
+
+    @keyframes head {
+      0% {
+        transform: scale(0);
+        animation-timing-function: cubic-bezier(.3, 1.3, .5, 1);
+      }
+      15% {
+        transform: scale(.42);            /* small closed bud       */
+      }
+      31% {
+        transform: scale(.42);            /* rests for a moment     */
+        animation-timing-function: ease-in-out;
+      }
+      100% {
+        transform: scale(1);              /* full bloom             */
+      }
+    }
+
+    /* ---- 4d. Petals: swing open from the bud shape ---- */
+    .go .petal {
+      animation: open 2.4s cubic-bezier(.25, .8, .3, 1) both;
+      animation-delay: calc(4.8s + var(--d));   /* outer rings first */
+    }
+
+    @keyframes open {
+      from { transform: rotate(var(--a0)) scale(.45, .8); }   /* bunched up  */
+      to   { transform: rotate(var(--a))  scale(1, 1); }      /* spread out  */
+    }
+
+    /* ---- 4e. Soft pink glow behind the flower ---- */
+    .glow {
+      opacity: 1;
+    }
+
+    .go .glow {
+      animation: glow 3.6s 5s both;
+    }
+
+    @keyframes glow {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    /* ---- 4f. Respect "reduce motion": jump straight to the end ---- */
+    @media (prefers-reduced-motion: reduce) {
+      .go .stem,
+      .go .leaf,
+      .go .head,
+      .go .petal,
+      .go .glow {
+        animation-duration: .01s;
+        animation-delay: 0s;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ==========================================================
+       5. THE DRAWING
+       Coordinates: 400 wide, 660 tall. The soil is at the bottom,
+       the flower sits near the top.
+       The leaves and the petals are added by the script below.
+       ========================================================== -->
+  <svg id="plant" class="go" viewBox="0 0 400 660" role="img"
+       aria-label="A red rose growing from a stem and blooming">
+
+    <defs>
+      <!-- pink glow behind the flower -->
+      <radialGradient id="glowG">
+        <stop offset="0" stop-color="#ff5c86" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#ff5c86" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- stem: darker at the bottom, lighter near the flower -->
+      <linearGradient id="stemG" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#2a5c34"/>
+        <stop offset="1" stop-color="#5fa65c"/>
+      </linearGradient>
+
+      <!-- leaf: darker at the stem, lighter at the tip -->
+      <linearGradient id="leafG" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#2f6f3c"/>
+        <stop offset="1" stop-color="#5eaa5a"/>
+      </linearGradient>
+
+      <!-- petal gradients (pg0 ... pg6) are created by the script -->
+    </defs>
+
+    <!-- The stem. pathLength="1" lets the CSS animate it from 0% to 100%. -->
+    <path class="stem"
+          pathLength="1"
+          d="M200 652 C199 635 204 612 200 592 C194 540 208 500 201 460 S192 340 200 220"
+          fill="none"
+          stroke="url(#stemG)"
+          stroke-width="7"
+          stroke-linecap="round"/>
+
+    <!-- Leaves are inserted here by the script -->
+    <g id="leaves"></g>
+
+    <!-- The flower, centred on the top of the stem -->
+    <g transform="translate(200 215)">
+      <circle class="glow" r="190" fill="url(#glowG)"/>
+
+      <!-- Sepals and petals are inserted here by the script -->
+      <g class="head" id="head"></g>
+    </g>
+  </svg>
+
+  <button id="replay" type="button">Replay</button>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================
+         6. SETTINGS
+         Change these to restyle the rose.
+         ======================================================== */
+
+      var SVG_NS = 'http://www.w3.org/2000/svg';
+
+      /* Petal rings, from the outside in.
+         n   = number of petals in the ring
+         len = petal length, w = petal width
+         off = starting angle in degrees (so rings do not line up) */
+      var RINGS = [
+        { n: 9, len: 96, w: 50, off: 0  },
+        { n: 8, len: 84, w: 46, off: 20 },
+        { n: 7, len: 72, w: 42, off: 11 },
+        { n: 6, len: 60, w: 38, off: 33 },
+        { n: 5, len: 48, w: 34, off: 5  },
+        { n: 4, len: 36, w: 28, off: 40 },
+        { n: 3, len: 24, w: 20, off: 15 }
+      ];
+
+      /* Petal colors per ring: a dark base fading to a bright tip. */
+      var TIP_COLORS  = ['#ff7f9c', '#ff6283', '#fb4a73', '#ee3560', '#db2350', '#c4184a', '#ac1040'];
+      var BASE_COLORS = ['#7c0b2c', '#700a29', '#640926', '#580823', '#4c0720', '#40061c', '#350518'];
+
+      /* Angles (in degrees) of the five green sepals under the flower. */
+      var SEPAL_ANGLES = [120, 150, 180, 210, 240];
+
+      /* Seconds between one ring starting to open and the next. */
+      var RING_DELAY = 0.18;
+
+      /* Leaves, listed from the bottom of the stem upward.
+         x, y   = where the leaf joins the stem
+         rot    = tilt in degrees
+         flip   = true to point the leaf to the left
+         scale  = size multiplier
+         delay  = seconds before it pops out */
+      var LEAVES = [
+        { x: 197, y: 555, rot: -14, flip: true,  scale: 0.8, delay: 0.7 },
+        { x: 205, y: 495, rot: -18, flip: false, scale: 1,   delay: 1.0 },
+        { x: 198, y: 430, rot: -14, flip: true,  scale: 1,   delay: 1.5 },
+        { x: 196, y: 372, rot: -24, flip: false, scale: 0.7, delay: 2.0 }
+      ];
+
+      /* Shape of one leaf and its centre vein. */
+      var LEAF_SHAPE = 'M0 0 C28 -34 80 -42 124 -18 C92 8 40 14 0 0Z';
+      var LEAF_VEIN  = 'M4 -2 C40 -14 80 -20 116 -17';
+
+      /* ========================================================
+         7. SMALL HELPERS
+         ======================================================== */
+
+      var head   = document.getElementById('head');
+      var leaves = document.getElementById('leaves');
+      var plant  = document.getElementById('plant');
+      var defs   = document.querySelector('defs');
+
+      /* Create an SVG element, set its attributes, and add it to a parent. */
+      function make(tag, attrs, parent) {
+        var node = document.createElementNS(SVG_NS, tag);
+
+        for (var key in attrs) {
+          if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+            node.setAttribute(key, attrs[key]);
+          }
+        }
+
+        if (parent) {
+          parent.appendChild(node);
+        }
+        return node;
+      }
+
+      /* The outline of one petal, pointing straight up from (0, 0).
+         It is narrow at the base, wide in the middle, and rounded on top. */
+      function petalPath(len, w) {
+        return 'M0 0' +
+          ' C' + (-w * 0.9)  + ' ' + (-len * 0.2)  +
+          ' '  + (-w * 1.25) + ' ' + (-len * 0.7)  +
+          ' '  + (-w * 0.55) + ' ' + (-len * 0.95) +
+          ' Q0 ' + (-len * 1.08) + ' ' + (w * 0.55) + ' ' + (-len * 0.95) +
+          ' C' + (w * 1.25) + ' ' + (-len * 0.7)  +
+          ' '  + (w * 0.9)  + ' ' + (-len * 0.2)  +
+          ' 0 0Z';
+      }
+
+      /* A small repeatable "randomness" so petals are slightly uneven
+         but the rose looks the same every time it is opened. */
+      function jitter(petalIndex, ringIndex) {
+        return ((petalIndex * 37 + ringIndex * 53) % 11 - 5) * 1.6;
+      }
+
+      /* ========================================================
+         8. BUILDING THE ROSE
+         ======================================================== */
+
+      /* 8a. Sepals: the green points that peek out under the petals. */
+      function buildSepals() {
+        SEPAL_ANGLES.forEach(function (angle) {
+          make('path', {
+            d: 'M0 0 C-14 -20 -12 -60 0 -104 C12 -60 14 -20 0 0Z',
+            fill: '#3b7d45',
+            transform: 'rotate(' + angle + ')'
+          }, head);
+        });
+      }
+
+      /* 8b. One gradient per ring, from the dark base to the bright tip. */
+      function buildGradient(ringIndex) {
+        var gradient = make('linearGradient', {
+          id: 'pg' + ringIndex,
+          x1: 0, y1: 1,        /* bottom of the petal ...  */
+          x2: 0, y2: 0         /* ... to the top           */
+        }, defs);
+
+        make('stop', { offset: 0, 'stop-color': BASE_COLORS[ringIndex] }, gradient);
+        make('stop', { offset: 1, 'stop-color': TIP_COLORS[ringIndex] }, gradient);
+      }
+
+      /* 8c. Petals, ring by ring. Each petal gets three CSS variables:
+           --a   final angle (fully open)
+           --a0  starting angle (bunched up in the bud)
+           --d   extra delay, so outer rings open before inner ones */
+      function buildPetals() {
+        RINGS.forEach(function (ring, ringIndex) {
+          buildGradient(ringIndex);
+          var d = petalPath(ring.len, ring.w);
+          for (var i = 0; i < ring.n; i++) {
+            var angle = ring.off + i * 360 / ring.n + jitter(i, ringIndex);
+            /* Start near "straight up" so the petals form a narrow bud. */
+            var startAngle = (((angle % 360) + 360) % 360 - 180) * 0.1;
+            var petal = make('path', {
+              d: d,
+              fill: 'url(#pg' + ringIndex + ')',
+              stroke: '#3a0414',
+              'stroke-opacity': 0.8,
+              'stroke-width': 1.4,
+              'stroke-linejoin': 'round',
+              'class': 'petal'
+            }, head);
+            petal.style.setProperty('--a',  angle + 'deg');
+            petal.style.setProperty('--a0', startAngle + 'deg');
+            petal.style.setProperty('--d',  (ringIndex * RING_DELAY) + 's');
+            /* Pose used when no animation is running. */
+            petal.style.transform = 'rotate(' + angle + 'deg)';
+          }
+        });
+      }
+
+      /* 8d. Leaves along the stem. The outer group places and tilts the
+         leaf; the inner group is the one the CSS animation pops open. */
+      function buildLeaves() {
+        LEAVES.forEach(function (leaf) {
+          var placement = 'translate(' + leaf.x + ' ' + leaf.y + ')';
+          if (leaf.flip) {
+            placement += ' scale(-1 1)';
+          }
+          placement += ' rotate(' + leaf.rot + ')';
+          if (leaf.scale !== 1) {
+            placement += ' scale(' + leaf.scale + ')';
+          }
+          var outer = make('g', { transform: placement }, leaves);
+          var inner = make('g', { 'class': 'leaf' }, outer);
+          inner.style.setProperty('--d', leaf.delay + 's');
+          make('path', { d: LEAF_SHAPE, fill: 'url(#leafG)' }, inner);
+          make('path', {
+            d: LEAF_VEIN,
+            fill: 'none',
+            stroke: '#a6d9a0',
+            'stroke-opacity': 0.55,
+            'stroke-width': 1.5
+          }, inner);
+        });
+      }
+
+      /* ========================================================
+         9. REPLAY
+         Taking the "go" class off and putting it back restarts
+         every animation from the beginning.
+         ======================================================== */
+      function replay() {
+        plant.classList.remove('go');
+        void plant.getBoundingClientRect();   /* force the browser to notice */
+        plant.classList.add('go');
+      }
+
+      document.getElementById('replay').addEventListener('click', replay);
+
+      /* ========================================================
+         10. START
+         ======================================================== */
+      buildSepals();     /* sepals first, so petals are drawn on top */
+      buildPetals();
+      buildLeaves();
+    })();
+  </script>
+</body>
+</html>
